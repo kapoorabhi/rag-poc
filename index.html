@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG System - Technical Overview</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            overflow: hidden;
+        }
+
+        .presentation {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .slide {
+            background: white;
+            width: 90%;
+            max-width: 1200px;
+            height: 85vh;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 60px;
+            display: none;
+            flex-direction: column;
+            position: relative;
+            overflow-y: auto;
+        }
+
+        .slide.active {
+            display: flex;
+            animation: slideIn 0.5s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .slide-number {
+            position: absolute;
+            bottom: 20px;
+            right: 30px;
+            color: #999;
+            font-size: 14px;
+        }
+
+        h1 {
+            color: #1f4e79;
+            font-size: 56px;
+            margin-bottom: 20px;
+            font-weight: 700;
+        }
+
+        h2 {
+            color: #4472c4;
+            font-size: 42px;
+            margin-bottom: 35px;
+            font-weight: 600;
+        }
+
+        h3 {
+            color: #5b9bd5;
+            font-size: 28px;
+            margin: 20px 0 15px 0;
+            font-weight: 600;
+        }
+
+        p, li {
+            color: #404040;
+            font-size: 24px;
+            line-height: 1.8;
+            margin-bottom: 18px;
+        }
+
+        ul {
+            list-style-position: inside;
+            margin-left: 20px;
+        }
+
+        li {
+            margin-bottom: 18px;
+        }
+
+        .subtitle {
+            color: #5b9bd5;
+            font-size: 34px;
+            font-weight: 400;
+            margin-top: 10px;
+        }
+
+        .emoji {
+            font-size: 28px;
+            margin-right: 10px;
+        }
+
+        .two-column {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            margin-top: 30px;
+        }
+
+        .column {
+            background: #f8f9fa;
+            padding: 30px;
+            border-radius: 10px;
+            border-left: 5px solid #4472c4;
+        }
+
+        .column h3 {
+            margin-top: 0;
+        }
+
+        .highlight-box {
+            background: #e7f3ff;
+            border-left: 5px solid #2196F3;
+            padding: 30px;
+            margin: 30px 0;
+            border-radius: 8px;
+        }
+
+        .success-box {
+            background: #e8f5e9;
+            border-left: 5px solid #4caf50;
+            padding: 30px;
+            margin: 30px 0;
+            border-radius: 8px;
+        }
+
+        .warning-box {
+            background: #fff3e0;
+            border-left: 5px solid #ff9800;
+            padding: 30px;
+            margin: 30px 0;
+            border-radius: 8px;
+        }
+
+        .navigation {
+            position: fixed;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 15px;
+            z-index: 1000;
+        }
+
+        button {
+            background: white;
+            border: 2px solid #4472c4;
+            color: #4472c4;
+            padding: 15px 35px;
+            font-size: 18px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        button:hover {
+            background: #4472c4;
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(68, 114, 196, 0.3);
+        }
+
+        button:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        .title-slide {
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .title-slide h1 {
+            color: white;
+            font-size: 72px;
+            margin-bottom: 30px;
+        }
+
+        .title-slide .subtitle {
+            color: rgba(255, 255, 255, 0.95);
+            font-size: 36px;
+        }
+
+        .flow-step {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px 30px;
+            border-radius: 50px;
+            display: inline-block;
+            margin: 10px 15px;
+            font-weight: 600;
+            font-size: 20px;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        .progress-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 5px;
+            background: #4472c4;
+            transition: width 0.3s;
+            z-index: 1001;
+        }
+
+        strong {
+            color: #1f4e79;
+            font-weight: 600;
+        }
+
+        .icon {
+            font-size: 64px;
+            margin: 20px 0;
+        }
+
+        .definition-box {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            padding: 35px;
+            border-radius: 15px;
+            margin: 35px 0;
+            border: 3px solid #4472c4;
+        }
+
+        .definition-box h3 {
+            color: #1f4e79;
+            margin-bottom: 20px;
+        }
+
+        .definition-box p {
+            font-size: 26px;
+            line-height: 1.8;
+        }
+
+        .diagram-container {
+            background: white;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            padding: 20px;
+            margin: 25px 0;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        svg {
+            width: 100%;
+            height: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="progress-bar" id="progressBar"></div>
+
+    <div class="presentation">
+        <!-- Slide 1: Title -->
+        <div class="slide active title-slide">
+            <div class="icon">🤖</div>
+            <h1>Retrieval-Augmented Generation</h1>
+            <div class="subtitle">RAG System Overview</div>
+            <p style="margin-top: 50px; font-size: 22px; opacity: 0.9;">Enhancing AI with Your Data</p>
+            <div class="slide-number">1 / 8</div>
+        </div>
+
+        <!-- Slide 2: What is RAG? -->
+        <div class="slide">
+            <h2>🧠 What is RAG?</h2>
+
+            <div class="definition-box">
+                <h3>RAG = Retrieval-Augmented Generation</h3>
+                <p><strong>A technique that enhances Large Language Models by retrieving relevant information from external knowledge sources before generating responses.</strong></p>
+            </div>
+
+            <div class="highlight-box">
+                <h3>The Core Concept:</h3>
+                <p style="font-size: 24px; line-height: 1.9;">
+                    Instead of relying solely on the model's training data, RAG systems first <strong>retrieve</strong> relevant information from a knowledge base, then use that information to <strong>generate</strong> accurate, contextual responses.
+                </p>
+            </div>
+
+            <div class="success-box">
+                <h3>Why RAG Matters:</h3>
+                <ul style="font-size: 22px;">
+                    <li>Grounds AI responses in factual, up-to-date information</li>
+                    <li>Reduces hallucinations and incorrect information</li>
+                    <li>Enables AI to work with proprietary or specialized data</li>
+                    <li>Provides source attribution and traceability</li>
+                </ul>
+            </div>
+            <div class="slide-number">2 / 8</div>
+        </div>
+
+        <!-- Slide 3: How RAG Works with LLMs -->
+        <div class="slide">
+            <h2>🔗 RAG + LLM Integration</h2>
+
+            <div class="two-column">
+                <div class="column">
+                    <h3>🤖 Traditional LLM</h3>
+                    <ul style="font-size: 20px;">
+                        <li><strong>Knowledge:</strong> Fixed at training time</li>
+                        <li><strong>Updates:</strong> Requires retraining</li>
+                        <li><strong>Sources:</strong> Cannot cite sources</li>
+                        <li><strong>Limitations:</strong> May hallucinate or provide outdated info</li>
+                    </ul>
+                </div>
+                <div class="column" style="border-left-color: #4caf50;">
+                    <h3>✨ RAG-Enhanced LLM</h3>
+                    <ul style="font-size: 20px;">
+                        <li><strong>Knowledge:</strong> Dynamic and current</li>
+                        <li><strong>Updates:</strong> Just update knowledge base</li>
+                        <li><strong>Sources:</strong> Always cites retrieved passages</li>
+                        <li><strong>Accuracy:</strong> Grounded in actual documents</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="success-box" style="margin-top: 40px;">
+                <h3 style="margin-top: 0;">💡 The Power of Combining Both</h3>
+                <p style="font-size: 24px; line-height: 1.9;">
+                    <strong>LLM provides:</strong> Language understanding, reasoning, and natural response generation<br><br>
+                    <strong>RAG provides:</strong> Accurate, specific, current information from your data<br><br>
+                    <strong>Together:</strong> You get intelligent responses backed by verifiable facts
+                </p>
+            </div>
+            <div class="slide-number">3 / 8</div>
+        </div>
+
+        <!-- Slide 4: RAG Workflow -->
+        <div class="slide">
+            <h2>⚙️ How RAG Works</h2>
+
+            <div style="text-align: center; margin: 30px 0;">
+                <div class="flow-step">1️⃣ RETRIEVE</div>
+                <div class="flow-step">2️⃣ AUGMENT</div>
+                <div class="flow-step">3️⃣ GENERATE</div>
+            </div>
+
+            <div class="highlight-box">
+                <h3>Step 1: RETRIEVE</h3>
+                <p style="font-size: 22px;">
+                    User query is converted to a vector embedding and compared against a database of document embeddings. The most semantically similar passages are retrieved.
+                </p>
+            </div>
+
+            <div class="highlight-box">
+                <h3>Step 2: AUGMENT</h3>
+                <p style="font-size: 22px;">
+                    The retrieved passages are combined with the original query to create an enriched prompt that provides relevant context to the LLM.
+                </p>
+            </div>
+
+            <div class="highlight-box">
+                <h3>Step 3: GENERATE</h3>
+                <p style="font-size: 22px;">
+                    The LLM reads the context and generates a natural language response that directly answers the query, citing the source passages.
+                </p>
+            </div>
+            <div class="slide-number">4 / 8</div>
+        </div>
+
+        <!-- Slide 5: Technical Workflow Diagram -->
+        <div class="slide">
+            <h2>🏗️ RAG System Architecture</h2>
+
+            <div class="diagram-container">
+                <svg viewBox="0 0 800 650" xmlns="http://www.w3.org/2000/svg">
+                    <!-- Background -->
+                    <rect width="800" height="650" fill="#f8f9fa"/>
+
+                    <!-- Title -->
+                    <text x="400" y="35" font-size="24" font-weight="bold" text-anchor="middle" fill="#1f4e79">
+                        Complete RAG Workflow
+                    </text>
+
+                    <!-- INDEXING PHASE (Left Side) -->
+                    <text x="150" y="80" font-size="18" font-weight="bold" text-anchor="middle" fill="#e65100">
+                        INDEXING PHASE (One-Time)
+                    </text>
+
+                    <!-- Documents -->
+                    <rect x="50" y="100" width="200" height="60" rx="10" fill="#e3f2fd" stroke="#2196F3" stroke-width="2"/>
+                    <text x="150" y="125" font-size="16" font-weight="bold" text-anchor="middle" fill="#1565c0">📄 Documents</text>
+                    <text x="150" y="145" font-size="12" text-anchor="middle" fill="#404040">PDFs, Word, HTML, Text</text>
+
+                    <path d="M 150 160 L 150 190" stroke="#4472c4" stroke-width="3" marker-end="url(#arrowhead)"/>
+
+                    <!-- Text Chunking -->
+                    <rect x="50" y="190" width="200" height="60" rx="10" fill="#fff3e0" stroke="#ff9800" stroke-width="2"/>
+                    <text x="150" y="215" font-size="16" font-weight="bold" text-anchor="middle" fill="#e65100">✂️ Text Chunking</text>
+                    <text x="150" y="235" font-size="11" text-anchor="middle" fill="#404040">Split into manageable pieces</text>
+
+                    <path d="M 150 250 L 150 280" stroke="#4472c4" stroke-width="3" marker-end="url(#arrowhead)"/>
+
+                    <!-- Embedding Model -->
+                    <rect x="50" y="280" width="200" height="60" rx="10" fill="#f3e5f5" stroke="#9c27b0" stroke-width="2"/>
+                    <text x="150" y="305" font-size="16" font-weight="bold" text-anchor="middle" fill="#6a1b9a">🧠 Embedding Model</text>
+                    <text x="150" y="325" font-size="11" text-anchor="middle" fill="#404040">Convert to vectors</text>
+
+                    <path d="M 150 340 L 150 370" stroke="#4472c4" stroke-width="3" marker-end="url(#arrowhead)"/>
+
+                    <!-- Vector Database -->
+                    <rect x="50" y="370" width="200" height="60" rx="10" fill="#e8f5e9" stroke="#4caf50" stroke-width="2"/>
+                    <text x="150" y="395" font-size="16" font-weight="bold" text-anchor="middle" fill="#2e7d32">💾 Vector Database</text>
+                    <text x="150" y="415" font-size="11" text-anchor="middle" fill="#404040">Store for fast retrieval</text>
+
+                    <!-- QUERY PHASE (Right Side) -->
+                    <text x="600" y="80" font-size="18" font-weight="bold" text-anchor="middle" fill="#1565c0">
+                        QUERY PHASE (Real-Time)
+                    </text>
+
+                    <!-- User Question -->
+                    <rect x="500" y="100" width="200" height="60" rx="10" fill="#e1f5fe" stroke="#03a9f4" stroke-width="2"/>
+                    <text x="600" y="125" font-size="16" font-weight="bold" text-anchor="middle" fill="#01579b">❓ User Question</text>
+                    <text x="600" y="145" font-size="12" text-anchor="middle" fill="#404040">"What is the policy?"</text>
+
+                    <path d="M 600 160 L 600 190" stroke="#4472c4" stroke-width="3" marker-end="url(#arrowhead)"/>
+
+                    <!-- Query Embedding -->
+                    <rect x="500" y="190" width="200" height="60" rx="10" fill="#f3e5f5" stroke="#9c27b0" stroke-width="2"/>
+                    <text x="600" y="215" font-size="16" font-weight="bold" text-anchor="middle" fill="#6a1b9a">🧠 Query Embedding</text>
+                    <text x="600" y="235" font-size="11" text-anchor="middle" fill="#404040">Convert to vector</text>
+
+                    <path d="M 600 250 L 600 280" stroke="#4472c4" stroke-width="3" marker-end="url(#arrowhead)"/>
+
+                    <!-- Similarity Search -->
+                    <rect x="500" y="280" width="200" height="60" rx="10" fill="#fff3e0" stroke="#ff9800" stroke-width="2"/>
+                    <text x="600" y="305" font-size="16" font-weight="bold" text-anchor="middle" fill="#e65100">🔍 Similarity Search</text>
+                    <text x="600" y="325" font-size="11" text-anchor="middle" fill="#404040">Find relevant chunks</text>
+
+                    <!-- Connection to Vector DB -->
+                    <path d="M 500 310 L 250 400" stroke="#4472c4" stroke-width="2" stroke-dasharray="5,5"/>
+
+                    <path d="M 600 340 L 600 370" stroke="#4472c4" stroke-width="3" marker-end="url(#arrowhead)"/>
+
+                    <!-- Retrieved Context -->
+                    <rect x="500" y="370" width="200" height="60" rx="10" fill="#e8f5e9" stroke="#4caf50" stroke-width="2"/>
+                    <text x="600" y="395" font-size="16" font-weight="bold" text-anchor="middle" fill="#2e7d32">📋 Retrieved Context</text>
+                    <text x="600" y="415" font-size="11" text-anchor="middle" fill="#404040">Relevant passages</text>
+
+                    <!-- Arrow to LLM -->
+                    <path d="M 400 460 L 400 490" stroke="#4472c4" stroke-width="3" marker-end="url(#arrowhead)"/>
+                    <path d="M 150 430 L 400 460" stroke="#4472c4" stroke-width="2"/>
+                    <path d="M 600 430 L 400 460" stroke="#4472c4" stroke-width="2"/>
+
+                    <!-- LLM -->
+                    <rect x="275" y="490" width="250" height="70" rx="10" fill="#fce4ec" stroke="#e91e63" stroke-width="3"/>
+                    <text x="400" y="520" font-size="18" font-weight="bold" text-anchor="middle" fill="#c2185b">🤖 Large Language Model</text>
+                    <text x="400" y="545" font-size="12" text-anchor="middle" fill="#404040">Generate natural language answer</text>
+
+                    <path d="M 400 560 L 400 590" stroke="#4472c4" stroke-width="3" marker-end="url(#arrowhead)"/>
+
+                    <!-- Final Answer -->
+                    <rect x="275" y="590" width="250" height="50" rx="10" fill="#c8e6c9" stroke="#4caf50" stroke-width="3"/>
+                    <text x="400" y="620" font-size="16" font-weight="bold" text-anchor="middle" fill="#1b5e20">✅ Answer with Citations</text>
+
+                    <!-- Arrow marker definition -->
+                    <defs>
+                        <marker id="arrowhead" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+                            <polygon points="0 0, 10 3, 0 6" fill="#4472c4"/>
+                        </marker>
+                    </defs>
+                </svg>
+            </div>
+            <div class="slide-number">5 / 8</div>
+        </div>
+
+        <!-- Slide 6: Key Features of RAG -->
+        <div class="slide">
+            <h2>✨ Key Features & Benefits</h2>
+
+            <div class="highlight-box">
+                <h3>🎯 Accuracy & Reliability</h3>
+                <ul style="font-size: 22px;">
+                    <li><strong>Factual Grounding:</strong> Responses based on actual documents, not memorized patterns</li>
+                    <li><strong>Source Attribution:</strong> Every answer includes citations to original sources</li>
+                    <li><strong>Reduced Hallucination:</strong> LLM answers from provided context, not imagination</li>
+                </ul>
+            </div>
+
+            <div class="highlight-box">
+                <h3>🔄 Flexibility & Scalability</h3>
+                <ul style="font-size: 22px;">
+                    <li><strong>Dynamic Knowledge:</strong> Update information by adding documents, no retraining needed</li>
+                    <li><strong>Domain Agnostic:</strong> Works with any type of text: legal, medical, technical, etc.</li>
+                    <li><strong>Scalable:</strong> Can handle thousands to millions of documents</li>
+                </ul>
+            </div>
+
+            <div class="highlight-box">
+                <h3>🔒 Control & Privacy</h3>
+                <ul style="font-size: 22px;">
+                    <li><strong>Data Control:</strong> Keep sensitive data in your own infrastructure</li>
+                    <li><strong>Access Management:</strong> Control what documents users can query</li>
+                    <li><strong>Audit Trail:</strong> Track all queries and responses for compliance</li>
+                </ul>
+            </div>
+            <div class="slide-number">6 / 8</div>
+        </div>
+
+        <!-- Slide 7: Enterprise Architecture -->
+        <div class="slide">
+            <h2>☁️ Enterprise Deployment Architecture</h2>
+
+            <div class="diagram-container">
+                <svg viewBox="0 0 800 650" xmlns="http://www.w3.org/2000/svg">
+                    <!-- Background -->
+                    <rect width="800" height="650" fill="#f8f9fa"/>
+
+                    <!-- Title -->
+                    <text x="400" y="30" font-size="22" font-weight="bold" text-anchor="middle" fill="#1f4e79">
+                        Production AWS Infrastructure
+                    </text>
+
+                    <!-- Users -->
+                    <rect x="250" y="60" width="300" height="45" rx="8" fill="#e3f2fd" stroke="#2196F3" stroke-width="2"/>
+                    <text x="400" y="88" font-size="15" font-weight="bold" text-anchor="middle" fill="#1565c0">
+                        👥 Users (Web/Mobile/API)
+                    </text>
+
+                    <path d="M 400 105 L 400 130" stroke="#4472c4" stroke-width="3" marker-end="url(#arrowhead2)"/>
+
+                    <!-- CDN -->
+                    <rect x="250" y="130" width="300" height="40" rx="8" fill="#fff3e0" stroke="#ff9800" stroke-width="2"/>
+                    <text x="400" y="155" font-size="14" font-weight="bold" text-anchor="middle" fill="#e65100">
+                        🌐 CloudFront + Route 53
+                    </text>
+
+                    <path d="M 400 170 L 400 195" stroke="#4472c4" stroke-width="3" marker-end="url(#arrowhead2)"/>
+
+                    <!-- Security -->
+                    <rect x="250" y="195" width="300" height="40" rx="8" fill="#ffebee" stroke="#f44336" stroke-width="2"/>
+                    <text x="400" y="220" font-size="14" font-weight="bold" text-anchor="middle" fill="#c62828">
+                        🔒 WAF + API Gateway
+                    </text>
+
+                    <path d="M 400 235 L 400 260" stroke="#4472c4" stroke-width="3" marker-end="url(#arrowhead2)"/>
+
+                    <!-- Load Balancer -->
+                    <rect x="250" y="260" width="300" height="40" rx="8" fill="#f3e5f5" stroke="#9c27b0" stroke-width="2"/>
+                    <text x="400" y="285" font-size="14" font-weight="bold" text-anchor="middle" fill="#6a1b9a">
+                        ⚖️ Application Load Balancer
+                    </text>
+
+                    <path d="M 400 300 L 400 320" stroke="#4472c4" stroke-width="3"/>
+                    <path d="M 400 320 L 200 350" stroke="#4472c4" stroke-width="2" marker-end="url(#arrowhead2)"/>
+                    <path d="M 400 320 L 600 350" stroke="#4472c4" stroke-width="2" marker-end="url(#arrowhead2)"/>
+
+                    <!-- Application Layer -->
+                    <rect x="50" y="350" width="300" height="75" rx="8" fill="#e8f5e9" stroke="#4caf50" stroke-width="2"/>
+                    <text x="200" y="375" font-size="14" font-weight="bold" text-anchor="middle" fill="#2e7d32">
+                        🐳 ECS/EKS Containers
+                    </text>
+                    <text x="200" y="395" font-size="11" text-anchor="middle" fill="#404040">• RAG Application</text>
+                    <text x="200" y="410" font-size="11" text-anchor="middle" fill="#404040">• Embedding Service</text>
+
+                    <!-- Data Layer -->
+                    <rect x="450" y="350" width="300" height="75" rx="8" fill="#e1f5fe" stroke="#03a9f4" stroke-width="2"/>
+                    <text x="600" y="375" font-size="14" font-weight="bold" text-anchor="middle" fill="#01579b">
+                        💾 Data Layer
+                    </text>
+                    <text x="600" y="395" font-size="11" text-anchor="middle" fill="#404040">• OpenSearch (Vectors)</text>
+                    <text x="600" y="410" font-size="11" text-anchor="middle" fill="#404040">• S3 (Documents)</text>
+
+                    <path d="M 200 425 L 200 460" stroke="#4472c4" stroke-width="2" marker-end="url(#arrowhead2)"/>
+                    <path d="M 600 425 L 600 460" stroke="#4472c4" stroke-width="2" marker-end="url(#arrowhead2)"/>
+
+                    <!-- AI Layer -->
+                    <rect x="250" y="460" width="300" height="55" rx="8" fill="#fce4ec" stroke="#e91e63" stroke-width="2"/>
+                    <text x="400" y="485" font-size="14" font-weight="bold" text-anchor="middle" fill="#c2185b">
+                        🤖 Amazon Bedrock
+                    </text>
+                    <text x="400" y="503" font-size="11" text-anchor="middle" fill="#404040">
+                        Managed LLMs (Claude, GPT, Llama)
+                    </text>
+
+                    <path d="M 400 515 L 400 545" stroke="#4472c4" stroke-width="3" marker-end="url(#arrowhead2)"/>
+
+                    <!-- Monitoring -->
+                    <rect x="250" y="545" width="300" height="45" rx="8" fill="#fff9c4" stroke="#fbc02d" stroke-width="2"/>
+                    <text x="400" y="572" font-size="14" font-weight="bold" text-anchor="middle" fill="#f57f17">
+                        📊 CloudWatch + X-Ray + Secrets
+                    </text>
+
+                    <!-- Features -->
+                    <text x="400" y="625" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f4e79">
+                        Auto-Scaling • High Availability • Enterprise Security • Monitoring
+                    </text>
+
+                    <defs>
+                        <marker id="arrowhead2" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+                            <polygon points="0 0, 10 3, 0 6" fill="#4472c4"/>
+                        </marker>
+                    </defs>
+                </svg>
+            </div>
+            <div class="slide-number">7 / 8</div>
+        </div>
+
+        <!-- Slide 8: Use Case - Document Search POC -->
+        <div class="slide">
+            <h2>🎯 Use Case: Document Search POC</h2>
+
+            <div class="definition-box">
+                <h3>Scenario: Enterprise Documentation Search</h3>
+                <p>Enable employees to quickly find answers from internal documentation, policies, procedures, and knowledge bases using natural language queries.</p>
+            </div>
+
+            <div class="highlight-box">
+                <h3>📋 The Challenge</h3>
+                <ul style="font-size: 22px;">
+                    <li>Employees waste time searching through hundreds of documents</li>
+                    <li>Information is scattered across multiple systems</li>
+                    <li>Traditional keyword search often misses relevant content</li>
+                    <li>Subject matter experts are overwhelmed with repetitive questions</li>
+                </ul>
+            </div>
+
+            <div class="success-box">
+                <h3>✅ RAG Solution</h3>
+                <ul style="font-size: 22px;">
+                    <li><strong>Natural Language Queries:</strong> Ask questions in plain English</li>
+                    <li><strong>Instant Answers:</strong> Get precise responses in seconds</li>
+                    <li><strong>Source Citations:</strong> See exactly where information came from</li>
+                    <li><strong>Always Current:</strong> Answers reflect latest document versions</li>
+                    <li><strong>Scalable:</strong> Works across entire document repository</li>
+                </ul>
+            </div>
+
+            <div class="warning-box">
+                <h3>💡 Example Queries</h3>
+                <ul style="font-size: 20px;">
+                    <li>"What is our remote work policy?"</li>
+                    <li>"How do I submit expense reports?"</li>
+                    <li>"What are the requirements for API authentication?"</li>
+                    <li>"What coverage does our insurance policy provide?"</li>
+                </ul>
+            </div>
+            <div class="slide-number">8 / 8</div>
+        </div>
+    </div>
+
+    <!-- Navigation Controls -->
+    <div class="navigation">
+        <button id="prevBtn" onclick="changeSlide(-1)">← Previous</button>
+        <button id="nextBtn" onclick="changeSlide(1)">Next →</button>
+    </div>
+
+    <script>
+        let currentSlide = 0;
+        const slides = document.querySelectorAll('.slide');
+        const totalSlides = slides.length;
+        const progressBar = document.getElementById('progressBar');
+
+        function showSlide(n) {
+            slides[currentSlide].classList.remove('active');
+
+            currentSlide = n;
+            if (currentSlide >= totalSlides) currentSlide = 0;
+            if (currentSlide < 0) currentSlide = totalSlides - 1;
+
+            slides[currentSlide].classList.add('active');
+
+            document.getElementById('prevBtn').disabled = currentSlide === 0;
+            document.getElementById('nextBtn').disabled = currentSlide === totalSlides - 1;
+
+            const progress = ((currentSlide + 1) / totalSlides) * 100;
+            progressBar.style.width = progress + '%';
+
+            slides[currentSlide].scrollTop = 0;
+        }
+
+        function changeSlide(direction) {
+            showSlide(currentSlide + direction);
+        }
+
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'ArrowRight' || event.key === ' ') {
+                event.preventDefault();
+                if (currentSlide < totalSlides - 1) changeSlide(1);
+            } else if (event.key === 'ArrowLeft') {
+                event.preventDefault();
+                if (currentSlide > 0) changeSlide(-1);
+            } else if (event.key === 'Home') {
+                event.preventDefault();
+                showSlide(0);
+            } else if (event.key === 'End') {
+                event.preventDefault();
+                showSlide(totalSlides - 1);
+            }
+        });
+
+        showSlide(0);
+    </script>
+</body>
+</html>
